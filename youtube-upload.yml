@@ -1,0 +1,62 @@
+name: FACTORA YouTube Upload
+
+on:
+  workflow_dispatch:
+    inputs:
+      privacy_status:
+        description: "YouTube visibility for this run"
+        required: true
+        type: choice
+        options:
+          - private
+          - unlisted
+          - public
+        default: private
+  schedule:
+    # Runs daily at 09:00 UTC (10:00 Nigeria time).
+    - cron: "0 9 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: factora-youtube-upload
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Upload next queued video
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_PRIVACY_STATUS: ${{ inputs.privacy_status || 'private' }}
+        run: python uploader.py
+
+      - name: Save upload receipt and archive processed video
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add uploaded videos metadata
+          if ! git diff --cached --quiet; then
+            git commit -m "Archive uploaded FACTORA video"
+            git push
+          else
+            echo "No repository changes to save."
+          fi

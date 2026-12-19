@@ -1,0 +1,1 @@
+Place finished .mp4 videos in this folder. Add a matching JSON file in ../metadata/.

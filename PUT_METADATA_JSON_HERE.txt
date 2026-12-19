@@ -1,0 +1,1 @@
+Create one .json file per video. See README.md for the required format.
